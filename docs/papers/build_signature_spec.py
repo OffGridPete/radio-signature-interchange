@@ -42,11 +42,16 @@ RIGHT = 0.78 * inch
 TOP = 0.72 * inch
 BOTTOM = 0.64 * inch
 MEASURE = PAGE_W - LEFT - RIGHT
-DATED = "15 November 2026"
-RELEASE = "1.0.0"
+DATED = "30 November 2026"
+RELEASE = "1.1.0"
 # Newest revision last. Add a row for a later revision. Do not rewrite an earlier row.
 HISTORY = [
     ("1.0.0", "15 November 2026", "Initial release."),
+    (
+        "1.1.0",
+        "30 November 2026",
+        "Registers APPEARANCE for a Bluetooth Low Energy category or one exact value. formatVersion stays 1. Appendix B is unchanged.",
+    ),
 ]
 OUT = "docs/papers/Radio_Signature_Interchange.pdf"
 
@@ -274,7 +279,7 @@ def story():
             "body",
         ),
         P(
-            "A signature is one entry in such a library. It names a type of radio, and it gives the tests that recognize that type from a broadcast the receiver has already parsed. The tests look at information the radio sends in the clear: its name, a service identifier, a company identifier, part of its address, or a short prefix of the payload. When the tests match, the app can tell the user what type of radio it heard. The match names the type. It does not name a person, and on its own it does not prove which physical unit was heard.",
+            "A signature is one entry in such a library. It names a type of radio, and it gives the tests that recognize that type from a broadcast the receiver has already parsed. The tests look at information the radio sends in the clear: its name, a service identifier, a company identifier, part of its address, a GAP appearance, or a short prefix of the payload. When the tests match, the app can tell the user what type of radio it heard. The match names the type. It does not name a person, and on its own it does not prove which physical unit was heard.",
             "body",
         ),
         P(
@@ -293,7 +298,7 @@ def story():
         ),
         P("1.  What this document is", "h1"),
         P(
-            "A signature here is a named set of tests against one radio a receiver has already parsed: a name, a service UUID, a company identifier, an address prefix, or a short payload prefix. The file that holds those tests is JSON. This proposal writes down the tests, the file, and the two kinds of parser that read it. Bluetooth Low Energy and Wi-Fi are the radios specified today. Section 17 is how another project adds a radio it hears and this phone does not.",
+            "A signature here is a named set of tests against one radio a receiver has already parsed: a name, a service UUID, a company identifier, an address prefix, a GAP appearance, or a short payload prefix. The file that holds those tests is JSON. This proposal writes down the tests, the file, and the two kinds of parser that read it. Bluetooth Low Energy and Wi-Fi are the radios specified today. Section 17 is how another project adds a radio it hears and this phone does not.",
             "body",
         ),
         P(
@@ -319,6 +324,7 @@ def story():
         "9. The observation",
         "10. How a signature matches",
         "11. Rule kinds",
+        "11.1 Appearance",
         "12. Names",
         "13. Service UUIDs",
         "14. Addresses and vendor fields",
@@ -339,8 +345,9 @@ def story():
         "References",
         "Revision history",
     ]
-    left = contents[:16]
-    right = contents[16:]
+    mid = (len(contents) + 1) // 2
+    left = contents[:mid]
+    right = contents[mid:]
     while len(right) < len(left):
         right.append("")
     cells = []
@@ -591,6 +598,10 @@ def story():
         "The fields in the table are the baseline fields. A profile added under section 17 names any further fields that radio provides, and a core matcher of baseline files does not have to read them. Hexadecimal strings in rules and in observations are compared after removing separators (colon, hyphen, space) and after converting letters to uppercase. A leading <font face='Courier' size='9'>0x</font> is not required and MUST be ignored if a writer included it on an address. Company identifiers are numbers, not hex strings.",
         "body",
     ))
+    flow.append(P(
+        "Appearance is a Bluetooth Low Energy field registered in section 11.1. It is the 16-bit GAP appearance from the advertisement, not the Classic class of device. A matcher that implements <font face='Courier' size='9'>APPEARANCE</font> MUST be able to read it. A core matcher of a baseline file MAY omit it. A missing value does not match an <font face='Courier' size='9'>APPEARANCE</font> rule. The value 0 is a real appearance, Unknown, and is not the same as a missing field.",
+        "body",
+    ))
 
     flow += [
         P("10.  How a signature matches", "h1"),
@@ -613,7 +624,7 @@ def story():
 
         P("11.  Rule kinds", "h1"),
         P(
-            "The baseline registry has eleven kinds. A conforming parser MUST implement each of them. The subsections give the match. Section 16 further restricts the match by radio.",
+            "The baseline registry has eleven kinds. A conforming parser MUST implement each of them. Section 11.1 registers one further kind. A parser that claims only revision 1.0.0 treats that kind as unknown. A parser that claims this revision implements it. The subsections give the match. Section 16 further restricts the match by radio.",
             "body",
         ),
     ]
@@ -637,6 +648,40 @@ def story():
     flow.append(Spacer(1, 8))
 
     flow += [
+        P("11.1  Appearance", "h2"),
+        P(
+            "<font face='Courier' size='9'>APPEARANCE</font> is a registered rule kind as of revision 1.1.0. It is not a baseline name, and Appendix B does not list it. A file that a baseline parser must read MUST NOT use it. <font face='Courier' size='9'>formatVersion</font> stays 1. A parser that skips the rule does not accept a radio the rules it understands would have rejected. It can only fail to name a radio that this rule alone would have named. That is the second class in section 7, not the third.",
+            "body",
+        ),
+        P(
+            "A parser that claims this revision MUST implement the match in this section. A parser that claims only revision 1.0.0 treats the kind as unknown under section 5.3. With <font face='Courier' size='9'>matchAny</font> true, that parser ignores the rule and still applies the others. With <font face='Courier' size='9'>matchAny</font> false, the signature does not match.",
+            "body",
+        ),
+        P(
+            "The <font face='Courier' size='9'>text</font> member is the appearance value, written as a hexadecimal integer. Leading and trailing whitespace is ignored. A leading <font face='Courier' size='9'>0x</font> is ignored. The remaining characters MUST be hex digits. The integer is then reduced to its low 16 bits. An empty text, or a text that is not a hexadecimal integer, MUST NOT match. Separators are not removed. <font face='Courier' size='9'>0A40</font> and <font face='Courier' size='9'>0x0A40</font> are the same value. <font face='Courier' size='9'>0A:40</font> does not match.",
+            "body",
+        ),
+        P(
+            "The observation value is the 16-bit GAP appearance from a Bluetooth Low Energy advertisement. Bits 15 to 6 are the category. Bits 5 to 0 are the subcategory. The Bluetooth SIG assigns the numbers. The field is not the Classic class of device. A missing field MUST NOT match.",
+            "body",
+        ),
+        P(
+            "Let C be the rule value and H the observation value. If the low 6 bits of C are 0, the rule matches when the high 10 bits of H equal the high 10 bits of C. That is one category, 64 values, including subcategories the Assigned Numbers have not named. Otherwise the rule matches only when H equals C.",
+            "body",
+        ),
+        P(
+            "Text <font face='Courier' size='9'>0A40</font> therefore matches <font face='Courier' size='9'>0x0A40</font> through <font face='Courier' size='9'>0x0A7F</font>, and does not match <font face='Courier' size='9'>0x0A3F</font> or <font face='Courier' size='9'>0x0A80</font>. Text <font face='Courier' size='9'>0A41</font> matches <font face='Courier' size='9'>0x0A41</font> only. Category <font face='Courier' size='9'>0x029</font>, the values <font face='Courier' size='9'>0x0A40</font> through <font face='Courier' size='9'>0x0A7F</font>, is Hearing aid. The named subcategories are generic, in-ear, behind-ear, and cochlear implant. Category <font face='Courier' size='9'>0x025</font>, the values <font face='Courier' size='9'>0x0940</font> through <font face='Courier' size='9'>0x097F</font>, is Wearable Audio Device, including an earbud. A hearing-aid category rule does not match an earbud. Text <font face='Courier' size='9'>0000</font> is the Unknown category and matches every value from <font face='Courier' size='9'>0x0000</font> through <font face='Courier' size='9'>0x003F</font>. It does not match a missing field.",
+            "body",
+        ),
+        P(
+            "The kind exists because a service UUID is often shared by more than one kind of product. Common Audio, UUID <font face='Courier' size='9'>1853</font>, and Audio Stream Control, UUID <font face='Courier' size='9'>184E</font>, are advertised by hearing aids and by earbuds. Those UUIDs cannot separate the two. An appearance category can. A company identifier still names a brand, not the product category. A writer who needs both a category and one brand uses two signatures. Section 10 does not let one signature require one rule and also accept alternatives among the others.",
+            "body",
+        ),
+        P(
+            "A signature that also contains a rule a baseline parser understands, with <font face='Courier' size='9'>matchAny</font> true, still matches on that known rule when a parser skips <font face='Courier' size='9'>APPEARANCE</font>. Hearing Access, UUID <font face='Courier' size='9'>1854</font>, is one such rule. It is a service rule, not an appearance rule. A baseline file carries the service rule alone. A <font face='Courier' size='9'>radio-signatures</font> file may carry both. A parser that implements this section matches the category even when that service is absent. The same pattern, a category code or one exact code, is how a later signature names a device category the service UUID cannot. Appendix A states the vectors.",
+            "body",
+        ),
+
         P("12.  Names", "h1"),
         P(
             "Name comparison uses the advertised name as a character string. It is case-insensitive under Unicode simple case folding for the letters A to Z, which is the comparison Fieldwatch implements with an ignore-case match. A name rule MUST NOT match when the advertised name is empty or missing.",
@@ -714,7 +759,7 @@ def story():
     ]
     flow += bullets([
         "Name rules, <font face='Courier' size='9'>OUI</font>, and <font face='Courier' size='9'>MAC_PREFIX</font> apply to both baseline radios, BLE and WIFI. They do not apply to a later radio token.",
-        "<font face='Courier' size='9'>SERVICE_UUID</font>, <font face='Courier' size='9'>SERVICE_DATA</font>, <font face='Courier' size='9'>MANUFACTURER_ID</font>, and <font face='Courier' size='9'>MANUFACTURER_DATA</font> apply to Bluetooth Low Energy only. These fields are Low Energy advertisements.",
+        "<font face='Courier' size='9'>SERVICE_UUID</font>, <font face='Courier' size='9'>SERVICE_DATA</font>, <font face='Courier' size='9'>MANUFACTURER_ID</font>, <font face='Courier' size='9'>MANUFACTURER_DATA</font>, and <font face='Courier' size='9'>APPEARANCE</font> apply to Bluetooth Low Energy only. These fields are Low Energy advertisements. A Wi-Fi observation has no appearance, so an <font face='Courier' size='9'>APPEARANCE</font> rule does not match it. Section 11.1.",
         "<font face='Courier' size='9'>VENDOR_IE_OUI</font> and <font face='Courier' size='9'>HIDDEN_SSID</font> apply to Wi-Fi only.",
         "<font face='Courier' size='9'>RADIO_KIND</font> with a null radio matches either baseline radio and does not match a later token. The rule does not constrain anything among baseline radios. Writers SHOULD omit such a rule.",
     ])
@@ -868,6 +913,10 @@ def story():
         "<b>Additional radio profile.</b> OPTIONAL. It implements one radio token registered under section 17, and it states which token. A product that does not implement the token leaves those rules unmatched, as section 5.3 requires. Fieldwatch claims the BLE and Wi-Fi profiles only.",
     ])
     flow.append(P(
+        "A parser that claims this revision also implements <font face='Courier' size='9'>APPEARANCE</font> in section 11.1, including the vectors in Appendix A. A parser that claims only revision 1.0.0 treats that kind as unknown under section 5.3. A core matcher of a baseline file is unchanged, because a baseline file does not contain the kind.",
+        "body",
+    ))
+    flow.append(P(
         "Appendix A is the start of the conformance set. An implementation that disagrees with a vector is not conforming, even if the surrounding prose can be read another way. Where this document and a later agreed test set disagree, the test set is corrected by a revision of this document, not by silent drift.",
         "body",
     ))
@@ -895,11 +944,19 @@ def story():
         "Publishing the publisher field before the release that stores it would move older phones onto a new catalog number and then throw the field away. The following file, still at that number, would be skipped. This plan avoids that by shipping the parser and the field together.",
         "body",
     ))
+    flow.append(P(
+        "Revision 1.1.0 registers <font face='Courier' size='9'>APPEARANCE</font>. The first implementation keeps that kind out of the baseline stock file, so a phone on 1.1.44 still loads the file, and may include it in a <font face='Courier' size='9'>radio-signatures</font> file beside a rule the baseline kinds can state, with <font face='Courier' size='9'>matchAny</font> true. A parser that claims only revision 1.0.0 skips the new kind under section 5.3.",
+        "body",
+    ))
 
     flow += [
         P("24.  What a match does not mean", "h1"),
         P(
             "A match means the observation satisfied the rules. Names are chosen by the device and can be changed. Company identifiers are shared by many products from one company. An address prefix is shared by every interface that vendor shipped. A service UUID is often shared by a family, and sometimes by every device that speaks a published protocol.",
+            "body",
+        ),
+        P(
+            "An appearance value is the category the radio claims, from the Bluetooth assigned numbers. A category rule is narrower than a service UUID that several kinds of product share, and wider than one exact subcategory. It is still a claim in a broadcast. It is not a model number, and it is not a person.",
             "body",
         ),
         P(
@@ -988,6 +1045,27 @@ def story():
         '  }]\n'
         '}'
     ))
+    flow.append(P(
+        "A category, and a service a baseline parser already understands. <font face='Courier' size='9'>matchAny</font> is true. A parser that implements section 11.1 matches appearance <font face='Courier' size='9'>0x0A40</font> through <font face='Courier' size='9'>0x0A7F</font>, and also matches service <font face='Courier' size='9'>1854</font> when the appearance is absent. A conforming parser that does not implement <font face='Courier' size='9'>APPEARANCE</font> ignores that rule, still matches service <font face='Courier' size='9'>1854</font>, and does not reject the file. The same signature with <font face='Courier' size='9'>matchAny</font> false does not match on that older parser, because the appearance rule is required and the parser cannot perform it. A baseline parser rejects the file. A baseline file carries the service rule alone. It matches service <font face='Courier' size='9'>1854</font> and does not match an observation that has only the appearance.",
+        "body",
+    ))
+    flow.append(code_block(
+        '{\n'
+        '  "format": "radio-signatures",\n'
+        '  "formatVersion": 1,\n'
+        '  "fleets": [{\n'
+        '    "id": "example.hearing-aid",\n'
+        '    "publisher": "example.com",\n'
+        '    "name": "Example hearing aid",\n'
+        '    "matchAny": true,\n'
+        '    "kind": "HEALTH",\n'
+        '    "rules": [\n'
+        '      { "kind": "APPEARANCE", "text": "0A40", "radio": "BLE" },\n'
+        '      { "kind": "SERVICE_UUID", "text": "1854", "radio": "BLE" }\n'
+        '    ]\n'
+        '  }]\n'
+        '}'
+    ))
 
     flow += [
         P("26.  Taking part", "h1"),
@@ -1043,6 +1121,23 @@ def story():
             ["matchAny false, two name rules", "A name that meets only one", "No"],
             ["Unknown kind plus a matching name rule, matchAny true", "The name matches", "Yes on a conforming parser. The baseline parser rejects the file."],
             ["Unknown kind plus a matching name rule, matchAny false", "The name matches", "No on a conforming parser. The unknown rule is required. The baseline parser rejects the file."],
+            ["APPEARANCE text 0A40", "Appearance 0x0A40", "Yes"],
+            ["APPEARANCE text 0x0A40", "Appearance 0x0A40", "Yes. A leading 0x is ignored."],
+            ["APPEARANCE text 0A40", "Appearance 0x0A41, 0x0A42, 0x0A43, or 0x0A7F", "Yes. The low six bits of the rule are 0, so the whole category matches."],
+            ["APPEARANCE text 0A40", "Appearance 0x0A3F or 0x0A80", "No. Those values are the neighboring categories."],
+            ["APPEARANCE text 0A40", "Appearance 0x0941", "No. Wearable audio is another category."],
+            ["APPEARANCE text 0A41", "Appearance 0x0A40", "No. The rule names one subcategory."],
+            ["APPEARANCE text 0A41", "Appearance 0x0A41", "Yes"],
+            ["APPEARANCE text 0A40", "Wi-Fi observation", "No. Appearance is Bluetooth Low Energy only."],
+            ["APPEARANCE text 0A40", "No appearance field", "No"],
+            ["APPEARANCE text blank, or 0A:40", "Appearance 0x0A40", "No. Empty text does not match. A separator is not removed."],
+            ["APPEARANCE text 0000", "Appearance 0x0001", "Yes. Subcategory 0 names the Unknown category."],
+            ["APPEARANCE text 0000", "No appearance field", "No. A missing field is not the value 0."],
+            ["APPEARANCE 0A40 and SERVICE_UUID 1854, matchAny true. Parser does not implement APPEARANCE", "Service 1854, no appearance", "Yes. The unknown rule is ignored. The service rule matches. The baseline parser rejects the file."],
+            ["APPEARANCE 0A40 and SERVICE_UUID 1854, matchAny true. Parser implements section 11.1", "Appearance 0x0A41, no service 1854", "Yes"],
+            ["APPEARANCE 0A40 and SERVICE_UUID 1854, matchAny false. Parser does not implement APPEARANCE", "Service 1854 and appearance 0x0A40", "No. The unknown rule is required. The baseline parser rejects the file."],
+            ["SERVICE_UUID 1854 only. A baseline file", "Service 1854", "Yes"],
+            ["SERVICE_UUID 1854 only. A baseline file", "Appearance 0x0A40, no service 1854", "No"],
             ["NAME_GLOB TD-H9*, radio omitted", "Bluetooth Classic inquiry named TD-H9", "No. An omitted radio is BLE and WIFI only."],
             ["radio BT_CLASSIC, matchAny true, plus a matching BLE name rule. Parser has no Classic profile", "A BLE name that meets the BLE rule", "Yes. The Classic rule does not match. The BLE rule does."],
             ["radio BT_CLASSIC, matchAny false. Parser has no Classic profile", "A Classic inquiry the rule would have matched", "No. The parser cannot perform the required test, so the signature does not match."],
@@ -1063,7 +1158,7 @@ def story():
             "OUI", "MAC_PREFIX", "NAME_CONTAINS", "NAME_GLOB", "SERVICE_UUID",
             "SERVICE_DATA", "MANUFACTURER_ID", "MANUFACTURER_DATA", "RADIO_KIND",
             "HIDDEN_SSID", "VENDOR_IE_OUI",
-        ]) + ".", "body"),
+        ]) + ". APPEARANCE is registered in section 11.1. It is not in this list. A baseline file MUST NOT use it.", "body"),
         P("Radios. Baseline tokens are BLE, WIFI, or null. A further token is registered with a profile under section 17 and is not a baseline name. A file that baseline parsers must read MUST NOT use it. This proposal registers no further token. BT_CLASSIC in the examples is an illustration, not a registered profile.", "body"),
         P("Classes. " + ", ".join([
             "FINDER", "BEACON", "SIGNAGE", "WEARABLE", "SURVEILLANCE", "DRONE",
@@ -1084,7 +1179,7 @@ def story():
         "B. Leiba, Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words, BCP 14, RFC 8174.",
         "T. Bray, The JavaScript Object Notation (JSON) Data Interchange Format, RFC 8259.",
         "IEEE, Guidelines for Use of Extended Unique Identifier (EUI), Organizationally Unique Identifier (OUI), and Company ID.",
-        "Bluetooth Core Specification, Service UUID and the Bluetooth base UUID. Bluetooth SIG, Assigned Numbers, Company Identifiers.",
+        "Bluetooth Core Specification, Service UUID and the Bluetooth base UUID. Bluetooth SIG, Assigned Numbers, Company Identifiers and Appearance values. Category is bits 15 to 6. Subcategory is bits 5 to 0.",
         "Fieldwatch stock file fieldwatch-signatures, formatVersion 1, as published by Off Grid Pete LLC. Catalog 113 is the stock snapshot current with revision 1.0.0.",
     ]
     for i, text in enumerate(refs, start=1):
